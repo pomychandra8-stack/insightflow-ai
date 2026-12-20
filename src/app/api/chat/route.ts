@@ -45,9 +45,14 @@ export async function POST(req: Request) {
             }
           }
           controller.close();
-        } catch (err) {
-          controller.error(err);
-        }
+        }  catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("Gemini API Error:", message);
+    return NextResponse.json(
+      { error: `Failed to generate AI response: ${message}` },
+      { status: 500 }
+    );
+  }
       },
     });
 
