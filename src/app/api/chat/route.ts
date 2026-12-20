@@ -10,14 +10,20 @@ export async function POST(req: Request) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return NextResponse.json({ error: "GEMINI_API_KEY is not configured on the server." }, { status: 500 });
+    return NextResponse.json(
+      { error: "GEMINI_API_KEY is not configured on the server." },
+      { status: 500 }
+    );
   }
 
   try {
     const body = await req.json();
     const parsed = chatSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
+      return NextResponse.json(
+        { error: parsed.error.issues[0].message },
+        { status: 400 }
+      );
     }
 
     const ai = new GoogleGenAI({ apiKey });
@@ -45,21 +51,24 @@ export async function POST(req: Request) {
             }
           }
           controller.close();
-        }  catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error("Gemini API Error:", message);
-    return NextResponse.json(
-      { error: `Failed to generate AI response: ${message}` },
-      { status: 500 }
-    );
-  }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          console.error("Gemini Stream Error:", message);
+          controller.enqueue(encoder.encode(`\n[Stream Error: ${message}]`));
+          controller.close();
+        }
       },
     });
 
     return new Response(stream, {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
-  } catch {
-    return NextResponse.json({ error: "Failed to generate AI response." }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("Gemini API Error:", message);
+    return NextResponse.json(
+      { error: `Failed to generate AI response: ${message}` },
+      { status: 500 }
+    );
   }
 }
